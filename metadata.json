@@ -1,0 +1,6 @@
+{
+  "name": "Magic Voice Writer",
+  "description": "Multilingual voice-to-text studio with intelligent Bangla, English, and Banglish intent routing, refinement, translation, and voice commands.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
