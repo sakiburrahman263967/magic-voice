@@ -71,6 +71,29 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
         </div>
 
         <div className="space-y-2">
+          <label
+            htmlFor="gemini-api-key"
+            className="block text-xs font-medium text-slate-700"
+          >
+            Gemini API Key
+          </label>
+          <input
+            id="gemini-api-key"
+            type="password"
+            value={settings.apiKey}
+            onChange={(e) => onUpdateSettings({ apiKey: e.target.value.trim() })}
+            placeholder="Paste your Gemini API key"
+            autoComplete="off"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none"
+          />
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            {settings.apiKey
+              ? "API key saved on this device only."
+              : "Add your key to enable voice features. It stays in this browser only — get a free key from Google AI Studio."}
+          </p>
+        </div>
+
+        <div className="space-y-2">
           <label className="block text-xs font-medium text-slate-700">
             Language Mode
           </label>

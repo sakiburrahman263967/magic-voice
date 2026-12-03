@@ -22,6 +22,13 @@ import {
   UserSettings,
 } from "./types";
 import { DEFAULT_CUSTOM_VOCABULARY } from "./data/presets";
+import {
+  convertBanglishToBn,
+  processTranscript,
+  refineTone,
+  speakText,
+  transcribeAudio,
+} from "./services/geminiClient";
 import { AppView, TopBar } from "./components/TopBar";
 import { AudioMeter } from "./components/AudioMeter";
 import { StudioSidebar } from "./components/StudioSidebar";
@@ -37,6 +44,7 @@ const STORAGE_CHAT_KEY = "mvw_chat_v1";
 const DEFAULT_METER = new Array<number>(24).fill(0.14);
 
 const DEFAULT_SETTINGS: UserSettings = {
+  apiKey: "",
   language_mode: "auto",
   output_mode: "auto",
   target_language: "en",
@@ -318,20 +326,12 @@ export default function App() {
       existingDraft: string,
       recentMessages: string[]
     ): Promise<ProcessResponse> => {
-      const res = await fetch("/api/voice/process", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transcript: inputText,
-          existing_draft: existingDraft,
-          recent_messages: recentMessages,
-          settings,
-        }),
+      const data = await processTranscript(settings.apiKey, {
+        transcript: inputText,
+        existing_draft: existingDraft,
+        recent_messages: recentMessages,
+        settings,
       });
-      const data = (await res.json()) as ProcessResponse & { error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to process transcript.");
-      }
       return data;
     },
     [settings]
@@ -717,21 +717,12 @@ export default function App() {
 
     try {
       const audioBase64 = await blobToBase64(blob);
-      const res = await fetch("/api/voice/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          audioBase64,
-          mimeType,
-          languageMode: settings.language_mode,
-          customVocabulary: settings.custom_vocabulary,
-        }),
+      const data = await transcribeAudio(settings.apiKey, {
+        audioBase64,
+        mimeType,
+        languageMode: settings.language_mode,
+        customVocabulary: settings.custom_vocabulary,
       });
-
-      const data = (await res.json()) as { transcript?: string; error?: string };
-      if (!res.ok) {
-        throw new Error(data.error || "Audio transcription failed.");
-      }
 
       const transcript = (data.transcript ?? "").trim();
       if (!transcript) {
@@ -917,16 +908,10 @@ export default function App() {
     setIsProcessing(true);
     setNotice(null);
     try {
-      const res = await fetch("/api/voice/banglish-to-bn", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: sourceText,
-          customVocabulary: settings.custom_vocabulary,
-        }),
+      const data = await convertBanglishToBn(settings.apiKey, {
+        text: sourceText,
+        customVocabulary: settings.custom_vocabulary,
       });
-      const data = (await res.json()) as { text?: string; error?: string };
-      if (!res.ok) throw new Error(data.error || "Conversion failed.");
       if (data.text) {
         pushDraft(data.text);
         setNotice({ type: "success", text: "Converted Banglish text to Bengali Unicode." });
@@ -948,19 +933,13 @@ export default function App() {
     setNotice(null);
     try {
       const hasBengali = /[\u0980-\u09FF]/.test(sourceText);
-      const res = await fetch("/api/voice/refine-tone", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: sourceText,
-          language: hasBengali ? "bn" : "en",
-          tone: settings.tone,
-          relationship: settings.relationship,
-          customVocabulary: settings.custom_vocabulary,
-        }),
+      const data = await refineTone(settings.apiKey, {
+        text: sourceText,
+        language: hasBengali ? "bn" : "en",
+        tone: settings.tone,
+        relationship: settings.relationship,
+        customVocabulary: settings.custom_vocabulary,
       });
-      const data = (await res.json()) as { text?: string; error?: string };
-      if (!res.ok) throw new Error(data.error || "Tone refinement failed.");
       if (data.text) {
         pushDraft(data.text);
         setNotice({
@@ -992,18 +971,9 @@ export default function App() {
     setIsSpeaking(true);
     setNotice(null);
     try {
-      const res = await fetch("/api/voice/speak", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-      const data = (await res.json()) as {
-        audioBase64?: string;
-        mimeType?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.audioBase64) {
-        throw new Error(data.error || "Speech synthesis failed.");
+      const data = await speakText(settings.apiKey, { text });
+      if (!data.audioBase64) {
+        throw new Error("Speech synthesis failed.");
       }
 
       const audio = new Audio(`data:${data.mimeType ?? "audio/wav"};base64,${data.audioBase64}`);

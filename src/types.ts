@@ -23,6 +23,7 @@ export type RelationshipType =
   | "colleague";
 
 export interface UserSettings {
+  apiKey: string;
   language_mode: LanguageMode;
   output_mode: OutputMode;
   target_language: TargetLanguage;
